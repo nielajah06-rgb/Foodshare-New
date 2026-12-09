@@ -151,7 +151,7 @@
                             <button type="button" onclick='bukaEditMenu(@json($menu))' class="px-4 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-brandPrimary transition">
                                 <i class="fa-solid fa-pen-to-square mr-1"></i> Edit
                             </button>
-                            <form action="{{ route('mitra.menu.destroy', $menu) }}" method="POST" onsubmit="return confirm('Yakin hapus menu ini?')">
+                            <form action="{{ route('mitra.menu.destroy', $menu) }}" method="POST" data-confirm="Yakin hapus menu ini?">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="px-4 py-2 rounded-full bg-rose-50 dark:bg-rose-950/60 text-brandPrimary hover:bg-brandPrimary hover:text-white text-xs font-bold transition">
@@ -200,7 +200,7 @@
                                 </span>
                                 @if($o->payment_method === 'Cash' && $o->payment?->status !== 'paid' && !$o->isCompleted())
                                     <div class="text-[11px] font-bold mt-2">Total diterima: Rp {{ number_format($o->total_amount, 0, ',', '.') }}</div>
-                                    <form action="{{ route('mitra.orders.confirm-cash', $o) }}" method="POST" class="mt-2" onsubmit="return confirm('Konfirmasi uang Cash sudah diterima?')">
+                                    <form action="{{ route('mitra.orders.confirm-cash', $o) }}" method="POST" class="mt-2" data-confirm="Konfirmasi uang Cash sudah diterima?" data-confirm-label="Ya, Sudah Diterima">
                                         @csrf
                                         <button type="submit" class="btn-sarab px-3 py-2 text-xs">Cash Sudah Diterima</button>
                                     </form>

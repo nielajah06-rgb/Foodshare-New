@@ -30,7 +30,7 @@ class LocalTestingRestaurantSeeder extends Seeder
                 'latitude' => -6.257560,
                 'longitude' => 106.616374,
                 'kategori' => 'Makanan Berat',
-                'jam_buka' => '12:00',
+                'jam_buka' => '07:00',
                 'jam_tutup' => '03:00',
                 'is_blacklisted' => false,
                 'gambar' => 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop',

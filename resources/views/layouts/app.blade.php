@@ -465,6 +465,16 @@
         </div>
     </div>
 
+    <dialog id="confirmationDialog" aria-labelledby="confirmationTitle" aria-describedby="confirmationMessage" class="m-auto w-full max-w-sm rounded-3xl p-6 sm:p-8 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-orange-100 dark:border-slate-700 shadow-2xl backdrop:bg-black/70">
+        <div class="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/50 text-brandPrimary flex items-center justify-center text-xl mb-4"><i class="fa-solid fa-circle-question"></i></div>
+        <h3 id="confirmationTitle" class="text-xl font-black font-heading mb-2">Konfirmasi Tindakan</h3>
+        <p id="confirmationMessage" class="text-sm text-slate-500 dark:text-slate-300 mb-6"></p>
+        <div class="flex justify-end gap-3">
+            <button type="button" id="confirmationCancel" autofocus class="px-5 py-2.5 rounded-full border border-slate-200 dark:border-slate-700 text-sm font-bold">Batal</button>
+            <button type="button" id="confirmationAccept" class="btn-sarab px-5 py-2.5 text-sm">Ya, Hapus</button>
+        </div>
+    </dialog>
+
     <!-- Background Music (Manual Toggle) -->
     <audio id="bgMusic" src="{{ asset('source/bg-music.mp3') }}" loop preload="none"></audio>
     <button id="btnMusic" type="button" onclick="toggleMusik()" aria-label="Putar/Jeda musik" aria-pressed="false" title="Putar musik latar"
@@ -474,6 +484,51 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
+        (() => {
+            const dialog = document.getElementById('confirmationDialog');
+            let pendingForm = null;
+            let pendingSubmitter = null;
+            let approvedForm = null;
+
+            document.addEventListener('submit', event => {
+                const form = event.target;
+                if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm')) return;
+                if (approvedForm === form) {
+                    approvedForm = null;
+                    return;
+                }
+                event.preventDefault();
+                pendingForm = form;
+                pendingSubmitter = event.submitter;
+                document.getElementById('confirmationMessage').textContent = form.dataset.confirm;
+                document.getElementById('confirmationAccept').textContent = form.dataset.confirmLabel || 'Ya, Hapus';
+                if (!dialog.open) dialog.showModal();
+            });
+
+            document.getElementById('confirmationCancel').addEventListener('click', () => dialog.close());
+            dialog.addEventListener('click', event => {
+                if (event.target !== dialog) return;
+                const bounds = dialog.getBoundingClientRect();
+                if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+            });
+            dialog.addEventListener('close', () => {
+                pendingForm = null;
+                pendingSubmitter = null;
+            });
+            document.getElementById('confirmationAccept').addEventListener('click', () => {
+                const form = pendingForm;
+                const submitter = pendingSubmitter;
+                if (!form) return;
+                pendingForm = null;
+                pendingSubmitter = null;
+                dialog.close();
+                approvedForm = form;
+                if (submitter) form.requestSubmit(submitter);
+                else form.requestSubmit();
+                approvedForm = null;
+            });
+        })();
+
         function terapkanIkonTema() {
             const ikon = document.getElementById('ikonTema');
             if (!ikon) return;

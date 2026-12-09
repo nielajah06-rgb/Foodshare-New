@@ -342,16 +342,43 @@ class FoodshareTest extends TestCase
             'payment_method' => 'Cash',
         ])->assertRedirect()->assertSessionHasNoErrors()->assertSessionMissing('error');
 
-        foreach (['2026-12-10 03:00:00', '2026-12-10 11:59:59'] as $time) {
+        foreach (['2026-12-10 03:00:00', '2026-12-10 06:59:59'] as $time) {
             $this->travelTo(\Illuminate\Support\Carbon::parse($time, 'Asia/Jakarta'));
             $this->assertTrue($restaurant->is_closed);
         }
 
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 12:00:00', 'Asia/Jakarta'));
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 07:00:00', 'Asia/Jakarta'));
         $this->assertFalse($restaurant->is_closed);
         $this->seed(\Database\Seeders\LocalTestingRestaurantSeeder::class);
         $this->assertSame(49, $menu->fresh()->stok);
         $this->assertSame(2, $restaurant->menuItems()->count());
+    }
+
+    public function test_restaurant_stays_closed_after_midnight_until_seven_am(): void
+    {
+        $restaurant = Restaurant::firstOrFail();
+        $restaurant->update(['jam_buka' => null, 'jam_tutup' => '21:30']);
+        $buyer = User::where('username', 'niel')->firstOrFail();
+        $menu = $restaurant->menuItems()->firstOrFail();
+        $initialStock = $menu->stok;
+        $orderCount = Order::count();
+
+        foreach (['00:30:00', '06:59:59'] as $time) {
+            $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 '.$time, 'Asia/Jakarta'));
+            $this->assertTrue($restaurant->is_closed);
+            $this->actingAs($buyer)->post(route('checkout.store'), [
+                'mode' => 'buy_now',
+                'menu_item_id' => $menu->id,
+                'quantity' => 1,
+                'payment_method' => 'Cash',
+            ])->assertSessionHas('error');
+        }
+
+        $this->assertSame($initialStock, $menu->fresh()->stok);
+        $this->assertSame($orderCount, Order::count());
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 07:00:00', 'Asia/Jakarta'));
+        $this->assertFalse($restaurant->is_closed);
+        $this->assertSame('07:00', (new Restaurant)->jam_buka);
     }
 
     public function test_mitra_menu_crud_and_registration_flow(): void

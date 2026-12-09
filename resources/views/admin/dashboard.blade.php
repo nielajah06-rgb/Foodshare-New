@@ -156,7 +156,7 @@
                                     <td class="p-4"><span class="bg-white/10 px-3 py-1 rounded-full text-xs font-bold">{{ $acc->role }}</span></td>
                                     <td class="p-4 text-right">
                                         @if($acc->id !== auth()->id())
-                                            <form action="{{ route('admin.users.delete', $acc) }}" method="POST" class="inline" onsubmit="return confirm('Yakin hapus pengguna ini?')">
+                                            <form action="{{ route('admin.users.delete', $acc) }}" method="POST" class="inline" data-confirm="Yakin hapus pengguna ini?">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" class="bg-brandPrimary/20 hover:bg-brandPrimary text-brandPrimary hover:text-white px-4 py-1.5 rounded-full text-xs font-bold transition">Hapus</button>
                                             </form>
@@ -238,7 +238,7 @@
                                         <strong>{{ $rev->nama_pengulas }}</strong> (★ {{ $rev->rating }})
                                         <p class="text-slate-600 dark:text-slate-300 mt-0.5">"{{ $rev->teks }}"</p>
                                     </div>
-                                    <form action="{{ route('admin.reviews.delete', $rev) }}" method="POST" onsubmit="return confirm('Hapus ulasan ini?')">
+                                    <form action="{{ route('admin.reviews.delete', $rev) }}" method="POST" data-confirm="Hapus ulasan ini?">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="text-brandPrimary bg-red-50 dark:bg-red-950/50 px-2.5 py-1 rounded font-bold text-[11px]">Hapus</button>
                                     </form>
@@ -317,7 +317,7 @@
                                     {{ $rep->status === 'selesai' ? 'Buka Lagi' : 'Tandai Selesai' }}
                                 </button>
                             </form>
-                            <form action="{{ route('admin.cs.delete', $rep) }}" method="POST" onsubmit="return confirm('Hapus laporan ini?')">
+                            <form action="{{ route('admin.cs.delete', $rep) }}" method="POST" data-confirm="Hapus laporan ini?">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="bg-brandPrimary/20 hover:bg-brandPrimary text-brandPrimary hover:text-white px-3 py-1.5 rounded-full text-xs font-bold transition">Hapus</button>
                             </form>

@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Restaurant extends Model
 {
+    protected $attributes = [
+        'jam_buka' => '07:00',
+    ];
+
     protected $fillable = [
         'user_id',
         'category_id',
@@ -71,17 +75,13 @@ class Restaurant extends Model
         $currentTime = now('Asia/Jakarta');
         $closingTime = $currentTime->copy()->setTimeFromTimeString($this->jam_tutup);
 
-        if ($this->jam_buka) {
-            $openingTime = $currentTime->copy()->setTimeFromTimeString($this->jam_buka);
+        $openingTime = $currentTime->copy()->setTimeFromTimeString($this->jam_buka ?: '07:00');
 
-            if ($openingTime->greaterThan($closingTime)) {
-                return $currentTime->greaterThanOrEqualTo($closingTime) && $currentTime->lessThan($openingTime);
-            }
-
-            return $currentTime->lessThan($openingTime) || $currentTime->greaterThanOrEqualTo($closingTime);
+        if ($openingTime->greaterThan($closingTime)) {
+            return $currentTime->greaterThanOrEqualTo($closingTime) && $currentTime->lessThan($openingTime);
         }
 
-        return $currentTime->greaterThanOrEqualTo($closingTime);
+        return $currentTime->lessThan($openingTime) || $currentTime->greaterThanOrEqualTo($closingTime);
     }
 
     public function getAverageRatingAttribute(): float
