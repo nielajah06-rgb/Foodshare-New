@@ -21,6 +21,7 @@ class Restaurant extends Model
         'kategori',
         'description',
         'jam_tutup',
+        'jam_buka',
         'is_blacklisted',
         'is_verified',
         'gambar',
@@ -59,6 +60,28 @@ class Restaurant extends Model
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class)->latest();
+    }
+
+    public function getIsClosedAttribute(): bool
+    {
+        if (!$this->jam_tutup) {
+            return false;
+        }
+
+        $currentTime = now('Asia/Jakarta');
+        $closingTime = $currentTime->copy()->setTimeFromTimeString($this->jam_tutup);
+
+        if ($this->jam_buka) {
+            $openingTime = $currentTime->copy()->setTimeFromTimeString($this->jam_buka);
+
+            if ($openingTime->greaterThan($closingTime)) {
+                return $currentTime->greaterThanOrEqualTo($closingTime) && $currentTime->lessThan($openingTime);
+            }
+
+            return $currentTime->lessThan($openingTime) || $currentTime->greaterThanOrEqualTo($closingTime);
+        }
+
+        return $currentTime->greaterThanOrEqualTo($closingTime);
     }
 
     public function getAverageRatingAttribute(): float

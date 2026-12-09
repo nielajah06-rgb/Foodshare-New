@@ -67,6 +67,15 @@ class Order extends Model
         return $this->hasOne(Payment::class);
     }
 
+    public function getPaymentLabelAttribute(): string
+    {
+        if ($this->payment?->status === 'paid') {
+            return 'Lunas';
+        }
+
+        return $this->payment_method === 'QRIS' ? 'Menunggu Verifikasi' : 'Menunggu Konfirmasi Cash';
+    }
+
     public function isCompleted(): bool
     {
         return $this->status === 'Selesai';

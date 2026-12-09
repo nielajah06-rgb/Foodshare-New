@@ -28,7 +28,7 @@
                     <span class="text-slate-400 font-normal">({{ $totalReviews }} ulasan)</span>
                 </span>
                 <span class="inline-flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs px-3 py-1.5 rounded-xl">
-                    <i class="fa-regular fa-clock text-brandAccent"></i> Tutup {{ $restaurant->jam_tutup }}
+                    <i class="fa-regular fa-clock text-brandAccent"></i> {{ $restaurant->is_closed ? 'Sudah Tutup' : 'Buka' }} &bull; Tutup {{ $restaurant->jam_tutup }} WIB
                 </span>
             </div>
         </div>
@@ -64,7 +64,10 @@
         @else
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 @foreach($restaurant->menuItems as $item)
-                    @php $habis = $item->stok <= 0; @endphp
+                    @php
+                        $habis = $item->stok <= 0;
+                        $tidakBisaDipesan = $habis || $restaurant->is_closed;
+                    @endphp
                     <div class="bg-white dark:bg-slate-900 rounded-3xl overflow-hidden shadow-md border border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row {{ $habis ? 'opacity-60 grayscale' : '' }}">
                         <div class="w-full sm:w-44 h-48 sm:h-auto relative shrink-0 bg-slate-100 dark:bg-slate-800">
                             <img src="{{ $item->image_url }}" alt="{{ $item->nama }}" class="w-full h-full object-cover">
@@ -96,21 +99,14 @@
                                     <span class="text-xs text-slate-400 line-through tabular-nums">Rp {{ number_format($item->harga_asli, 0, ',', '.') }}</span>
                                 </div>
 
-                                <div class="flex items-center gap-2">
-                                    <button type="button" onclick="addToCart({{ $item->id }})" @disabled($habis)
+                                <div class="flex items-end gap-2">
+                                    <button type="button" onclick="addToCart({{ $item->id }})" @disabled($tidakBisaDipesan)
                                         class="w-11 h-11 rounded-full bg-orange-50 dark:bg-slate-800 text-brandAccent hover:bg-brandAccent hover:text-white disabled:opacity-40 transition flex items-center justify-center text-base shrink-0" title="Tambah ke Keranjang">
                                         <i class="fa-solid fa-cart-plus"></i>
                                     </button>
-                                    <form action="{{ route('checkout.store') }}" method="POST" class="flex-1">
-                                        @csrf
-                                        <input type="hidden" name="mode" value="buy_now">
-                                        <input type="hidden" name="menu_item_id" value="{{ $item->id }}">
-                                        <input type="hidden" name="quantity" value="1">
-                                        <input type="hidden" name="payment_method" value="QRIS">
-                                        <button type="submit" @disabled($habis) class="btn-sarab w-full py-2.5 text-sm disabled:opacity-40">
-                                            {{ $habis ? 'Stok Habis' : 'Beli Sekarang' }}
-                                        </button>
-                                    </form>
+                                    <button type="button" onclick="openBuyNow(this)" data-menu-id="{{ $item->id }}" data-menu-name="{{ $item->nama }}" data-price="{{ $item->harga_diskon }}" data-stock="{{ $item->stok }}" @disabled($tidakBisaDipesan) class="btn-sarab flex-1 py-2.5 text-sm disabled:opacity-40">
+                                        {{ $restaurant->is_closed ? 'Restoran Tutup' : ($habis ? 'Stok Habis' : 'Beli Sekarang') }}
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -195,10 +191,72 @@
         </div>
     </div>
 </div>
+<div id="modalBuyNow" role="dialog" aria-modal="true" aria-labelledby="buyNowTitle" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-[9999] p-4 backdrop-blur-sm overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 sm:p-8 relative shadow-2xl my-6">
+        <button type="button" onclick="closeModal('modalBuyNow')" aria-label="Tutup" class="absolute top-4 right-4 text-slate-400 w-8 h-8"><i class="fa-solid fa-xmark"></i></button>
+        <h2 id="buyNowTitle" class="text-2xl font-black text-brandDark dark:text-white font-heading mb-2">Beli Sekarang</h2>
+        <p id="buyNowName" class="text-sm font-bold mb-5"></p>
+        <form action="{{ route('checkout.store') }}" method="POST" class="space-y-4">
+            @csrf
+            <input type="hidden" name="mode" value="buy_now">
+            <input type="hidden" name="menu_item_id" id="buyNowMenuId">
+            <div>
+                <label for="buyNowQuantity" class="block text-xs font-bold mb-2">Jumlah Porsi</label>
+                <input id="buyNowQuantity" name="quantity" type="number" min="1" max="20" value="1" required oninput="updateBuyNowTotal()" class="fctrl">
+            </div>
+            <div>
+                <label for="buyNowPayment" class="block text-xs font-bold mb-2">Metode Pembayaran</label>
+                <select id="buyNowPayment" name="payment_method" required onchange="updateBuyNowTotal()" class="fctrl">
+                    <option value="QRIS">QRIS</option>
+                    <option value="Cash">Cash</option>
+                </select>
+            </div>
+            <div class="text-sm space-y-2 bg-brandCream dark:bg-slate-800 rounded-2xl p-4">
+                <div class="flex justify-between"><span>Subtotal</span><strong id="buyNowSubtotal"></strong></div>
+                <div class="flex justify-between"><span>Biaya Tambahan (10%)</span><strong id="buyNowFee"></strong></div>
+                <div class="flex justify-between font-black border-t border-slate-200 dark:border-slate-700 pt-2"><span>Total</span><strong id="buyNowTotal" class="text-brandPrimary"></strong></div>
+            </div>
+            <p id="buyNowPaymentNote" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed"></p>
+            <button type="submit" class="btn-sarab w-full py-3 text-sm">Konfirmasi &amp; Beli</button>
+        </form>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
 <script>
+    let buyNowPrice = 0;
+
+    function openBuyNow(button) {
+        @if(!auth()->check())
+            openModal('modalLogin');
+            return;
+        @endif
+        document.getElementById('buyNowMenuId').value = button.dataset.menuId;
+        document.getElementById('buyNowName').textContent = button.dataset.menuName;
+        buyNowPrice = Number(button.dataset.price);
+        const quantity = document.getElementById('buyNowQuantity');
+        quantity.max = Math.min(20, Number(button.dataset.stock));
+        quantity.value = 1;
+        document.getElementById('buyNowPayment').value = 'QRIS';
+        updateBuyNowTotal();
+        openModal('modalBuyNow');
+    }
+
+    function updateBuyNowTotal() {
+        const input = document.getElementById('buyNowQuantity');
+        const quantity = Math.min(Number(input.max), Math.max(1, Number(input.value) || 1));
+        const subtotal = buyNowPrice * quantity;
+        const fee = Math.round(subtotal * {{ \App\Models\Order::PLATFORM_FEE_RATE }});
+        const rupiah = value => 'Rp ' + new Intl.NumberFormat('id-ID').format(value);
+        document.getElementById('buyNowSubtotal').textContent = rupiah(subtotal);
+        document.getElementById('buyNowFee').textContent = rupiah(fee);
+        document.getElementById('buyNowTotal').textContent = rupiah(subtotal + fee);
+        document.getElementById('buyNowPaymentNote').textContent = document.getElementById('buyNowPayment').value === 'Cash'
+            ? 'QR/voucher langsung tersedia sebagai bukti pesanan. Bayar Cash saat pengambilan; restoran mengonfirmasi uang diterima sebelum pesanan diserahkan.'
+            : 'Simulasi QRIS: voucher langsung tersedia dan menunggu verifikasi restoran. Tidak ada penarikan uang melalui sistem.';
+    }
+
     async function addToCart(menuItemId) {
         try {
             const res = await fetch('{{ route('cart.add') }}', {

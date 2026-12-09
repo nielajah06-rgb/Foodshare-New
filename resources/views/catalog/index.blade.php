@@ -247,7 +247,7 @@
                         </div>
 
                         <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs font-bold">
-                            <span class="text-slate-500 dark:text-slate-400"><i class="fa-regular fa-clock text-brandAccent mr-1"></i> Tutup {{ $resto->jam_tutup }}</span>
+                            <span class="text-slate-500 dark:text-slate-400"><i class="fa-regular fa-clock text-brandAccent mr-1"></i> {{ $resto->is_closed ? 'Sudah Tutup' : 'Buka' }} &bull; Tutup {{ $resto->jam_tutup }} WIB</span>
                             <span class="bg-brandCream dark:bg-slate-800 text-brandDark dark:text-slate-200 px-3 py-1.5 rounded-xl border border-orange-100 dark:border-slate-700">
                                 {{ $availCount }} Menu Aktif
                             </span>

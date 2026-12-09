@@ -10,6 +10,7 @@ use App\Services\MapsUrlParser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class MitraController extends Controller
@@ -50,6 +51,26 @@ class MitraController extends Controller
         ));
     }
 
+    public function confirmCash(Request $request, Order $order): RedirectResponse
+    {
+        $restaurant = $this->currentRestaurant($request);
+        abort_if($order->restaurant_id !== $restaurant->id, 403);
+        abort_if($order->payment_method !== 'Cash' || $order->isCompleted(), 422);
+
+        DB::transaction(function () use ($order): void {
+            $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $lockedOrder->payment()->updateOrCreate([], [
+                'method' => 'Cash',
+                'amount' => $lockedOrder->total_amount,
+                'status' => 'paid',
+                'transaction_ref' => $lockedOrder->payment?->transaction_ref ?? 'PAY-'.Str::upper(Str::random(10)),
+                'paid_at' => $lockedOrder->payment?->paid_at ?? now(),
+            ]);
+        });
+
+        return back()->with('success', 'Pembayaran Cash diterima. Verifikasi voucher pembeli untuk menyelesaikan penyerahan pesanan.');
+    }
+
     public function verifyVoucher(Request $request): RedirectResponse
     {
         $restaurant = $this->currentRestaurant($request);
@@ -73,6 +94,10 @@ class MitraController extends Controller
 
         if ($order->status === 'Selesai') {
             return back()->with('voucher_warning', "Voucher {$code} sudah pernah diverifikasi sebelumnya.");
+        }
+
+        if ($order->payment_method === 'Cash' && $order->payment?->status !== 'paid') {
+            return back()->with('voucher_error', 'Konfirmasi penerimaan pembayaran Cash terlebih dahulu sebelum verifikasi voucher.');
         }
 
         $order->update([

@@ -50,11 +50,11 @@
                                             </a>
                                             <div class="flex flex-wrap items-center gap-2 mt-1.5">
                                                 <span class="text-xs font-mono font-black bg-brandDark text-white px-2.5 py-0.5 rounded-md">{{ $order->voucher_code }}</span>
-                                                <span class="text-[11px] text-slate-400">{{ $order->created_at->format('d M Y, H:i') }}</span>
+                                                <span class="text-[11px] text-slate-400">{{ $order->created_at->format('d M Y, H:i') }} WIB</span>
                                                 <span class="text-[11px] text-slate-500 font-semibold">&bull; {{ $order->payment_method }}</span>
                                                 @if($order->payment)
                                                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {{ $order->payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' }}">
-                                                        {{ $order->payment->status === 'paid' ? 'Lunas' : 'Menunggu Bayar' }}
+                                                        {{ $order->payment_label }}
                                                     </span>
                                                 @endif
                                             </div>
@@ -99,6 +99,9 @@
                                         <div class="text-center sm:text-left space-y-2">
                                             <p class="text-xs font-bold text-brandDark dark:text-white">Tunjukkan QR ini ke kasir {{ $order->restaurant->nama }}</p>
                                             <p class="text-[11px] text-slate-500 dark:text-slate-400">Kode voucher unik per restoran. Setelah diverifikasi kasir, Anda dapat memberikan ulasan.</p>
+                                            @if($order->payment_method === 'Cash' && $order->payment?->status !== 'paid')
+                                                <p class="text-xs font-bold text-brandPrimary">Bayar Cash saat pengambilan sebelum pesanan diserahkan.</p>
+                                            @endif
                                             <div class="flex flex-wrap justify-center sm:justify-start gap-2">
                                                 <a href="{{ route('orders.qr', ['order' => $order->id, 'download' => 1]) }}" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brandPrimary transition">
                                                     <i class="fa-solid fa-download mr-1"></i> Unduh QR

@@ -73,6 +73,7 @@
                 </div>
                 <p class="text-xs sm:text-sm text-slate-300 mb-5 max-w-xl">
                     Masukkan kode voucher dari QR pembeli (contoh: <code class="text-brandAccent font-mono bg-white/10 px-2 py-0.5 rounded">FS-441092</code>). Sistem otomatis menolak voucher milik restoran lain.
+                    Untuk Cash, konfirmasi penerimaan uang pada daftar pesanan terlebih dahulu. Untuk QRIS simulasi, verifikasi voucher menandai pembayaran lunas dan pesanan selesai.
                 </p>
 
                 <form action="{{ route('mitra.verify') }}" method="POST" class="flex flex-col sm:flex-row gap-3">
@@ -178,12 +179,12 @@
                     @foreach($orders as $o)
                         <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700 flex justify-between items-center gap-3 text-xs">
                             <div>
-                                <div class="font-mono font-black text-brandPrimary">{{ $o->voucher_code }}</div>
+                                <div class="font-mono font-black text-brandPrimary">Pesanan #{{ $o->id }} &bull; {{ $o->voucher_code }}</div>
                                 <div class="font-bold text-slate-700 dark:text-slate-200">
                                     {{ $o->user->name }} &bull; {{ $o->payment_method }}
                                     @if($o->payment)
                                         <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] {{ $o->payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' }}">
-                                            {{ $o->payment->status === 'paid' ? 'Lunas' : 'Belum Lunas' }}
+                                            {{ $o->payment_label }}
                                         </span>
                                     @endif
                                 </div>
@@ -197,6 +198,13 @@
                                 <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold {{ $o->status === 'Selesai' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' }}">
                                     {{ $o->status }}
                                 </span>
+                                @if($o->payment_method === 'Cash' && $o->payment?->status !== 'paid' && !$o->isCompleted())
+                                    <div class="text-[11px] font-bold mt-2">Total diterima: Rp {{ number_format($o->total_amount, 0, ',', '.') }}</div>
+                                    <form action="{{ route('mitra.orders.confirm-cash', $o) }}" method="POST" class="mt-2" onsubmit="return confirm('Konfirmasi uang Cash sudah diterima?')">
+                                        @csrf
+                                        <button type="submit" class="btn-sarab px-3 py-2 text-xs">Cash Sudah Diterima</button>
+                                    </form>
+                                @endif
                             </div>
                         </div>
                     @endforeach

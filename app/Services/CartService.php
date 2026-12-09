@@ -21,6 +21,10 @@ class CartService
 
     public function add(MenuItem $item, int $qty = 1): array
     {
+        if ($item->restaurant->is_closed) {
+            return ['ok' => false, 'message' => "{$item->restaurant->nama} sudah tutup. Pemesanan berakhir pukul {$item->restaurant->jam_tutup} WIB."];
+        }
+
         $cart = $this->raw();
         $current = $cart[$item->id] ?? 0;
         $next = min($item->stok, $current + max(1, $qty));

@@ -44,6 +44,7 @@ Route::middleware(['auth', 'role:Konsumen'])->group(function () {
 Route::middleware(['auth', 'role:Restoran'])->prefix('mitra')->name('mitra.')->group(function () {
     Route::get('/dashboard', [MitraController::class, 'dashboard'])->name('dashboard');
     Route::post('/verifikasi', [MitraController::class, 'verifyVoucher'])->name('verify');
+    Route::post('/pesanan/{order}/konfirmasi-cash', [MitraController::class, 'confirmCash'])->name('orders.confirm-cash');
     Route::post('/menu', [MitraController::class, 'storeMenu'])->name('menu.store');
     Route::put('/menu/{menuItem}', [MitraController::class, 'updateMenu'])->name('menu.update');
     Route::delete('/menu/{menuItem}', [MitraController::class, 'destroyMenu'])->name('menu.destroy');

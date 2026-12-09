@@ -58,7 +58,7 @@
                                     {{ $resto->nama }}
                                 </a>
                                 <p class="text-[11px] text-slate-400">
-                                    <i class="fa-solid fa-location-dot text-brandPrimary mr-1"></i>{{ $resto->lokasi }} &bull; Tutup {{ $resto->jam_tutup }}
+                                    <i class="fa-solid fa-location-dot text-brandPrimary mr-1"></i>{{ $resto->lokasi }} &bull; Tutup {{ $resto->jam_tutup }} WIB
                                 </p>
                             </div>
                         </div>
@@ -66,6 +66,10 @@
                             <i class="fa-solid fa-qrcode mr-1"></i> QR Code #{{ $idx + 1 }} (Terpisah)
                         </span>
                     </div>
+
+                    @if($resto->is_closed)
+                        <p class="text-sm font-bold text-brandPrimary mb-4">Restoran sudah tutup. Menu ini tidak dapat dipesan; hapus dari keranjang untuk checkout restoran lain.</p>
+                    @endif
 
                     <!-- Items in this Resto -->
                     <div class="space-y-3 mb-5">
@@ -115,7 +119,7 @@
                             </label>
                             <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 has-[:checked]:border-brandPrimary has-[:checked]:bg-red-50 dark:has-[:checked]:bg-red-950/30 cursor-pointer text-xs font-bold">
                                 <input type="radio" name="payment_methods[{{ $resto->id }}]" value="Cash" class="accent-brandPrimary">
-                                <i class="fa-solid fa-money-bill-wave text-emerald-600"></i> Bayar di Kasir
+                                <i class="fa-solid fa-money-bill-wave text-emerald-600"></i> Cash
                             </label>
                         </div>
 
@@ -127,8 +131,8 @@
                                 <span class="text-lg font-black text-brandPrimary font-heading tabular-nums">Rp {{ number_format($group['total_with_fee'], 0, ',', '.') }}</span>
                             </div>
                             @if($groups->count() > 1)
-                                <button type="button" onclick="checkoutSingleResto({{ $resto->id }})" class="px-4 py-2.5 rounded-full bg-slate-900 dark:bg-slate-700 hover:bg-brandPrimary text-white text-xs font-bold transition shrink-0">
-                                    Bayar Resto Ini Saja
+                                <button type="button" onclick="checkoutSingleResto({{ $resto->id }})" @disabled($resto->is_closed) class="px-4 py-2.5 rounded-full bg-slate-900 dark:bg-slate-700 hover:bg-brandPrimary text-white text-xs font-bold transition shrink-0 disabled:opacity-40">
+                                    Pesan Resto Ini Saja
                                 </button>
                             @endif
                         </div>
@@ -146,13 +150,14 @@
                     </div>
                     <div class="text-3xl font-black text-brandPrimary font-heading tabular-nums pt-0.5">Rp {{ number_format($grandTotal, 0, ',', '.') }}</div>
                     <p class="text-[11px] text-slate-400">Total Pembayaran sudah termasuk Biaya Tambahan layanan platform &amp; menghasilkan {{ $groups->count() }} QR Code terpisah.</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">QR/voucher langsung tersedia sebagai bukti pesanan. Cash dibayar saat pengambilan sebelum pesanan diserahkan. QRIS simulasi menunggu verifikasi restoran.</p>
                 </div>
 
                 @auth
                     @if(auth()->user()->role === 'Konsumen')
-                        <button type="submit" class="btn-sarab px-8 py-4 text-sm w-full sm:w-auto">
+                        <button type="submit" @disabled($groups->contains(fn ($group) => $group['restaurant']->is_closed)) class="btn-sarab px-8 py-4 text-sm w-full sm:w-auto disabled:opacity-40">
                             <i class="fa-solid fa-qrcode mr-2"></i>
-                            {{ $groups->count() > 1 ? "Konfirmasi & Buat {$groups->count()} QR Terpisah" : 'Konfirmasi Pembayaran & Buat QR' }}
+                            {{ $groups->count() > 1 ? "Konfirmasi & Buat {$groups->count()} QR Terpisah" : 'Konfirmasi Pesanan & Buat QR' }}
                         </button>
                     @else
                         <span class="text-xs font-bold text-amber-600 bg-amber-50 px-4 py-3 rounded-2xl">Masuk sebagai akun Pembeli untuk melakukan checkout.</span>

@@ -9,13 +9,13 @@
             <i class="fa-solid fa-circle-check"></i>
         </div>
         <h1 class="text-3xl font-black text-brandDark dark:text-white font-heading mb-2">
-            {{ $orders->count() > 1 ? "{$orders->count()} QR Code Voucher Siap Digunakan!" : 'Voucher QR Pesanan Siap!' }}
+            Pesanan Berhasil Dibuat!
         </h1>
         <p class="text-sm text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
             @if($orders->count() > 1)
-                Pesanan Anda dari <strong>{{ $orders->count() }} restoran</strong> telah otomatis dipisah <strong>1 per 1 QR Code</strong>. Tunjukkan masing-masing QR ke kasir restoran yang sesuai.
+                Pesanan Anda dari <strong>{{ $orders->count() }} restoran</strong> telah otomatis dipisah <strong>1 per 1 QR Code</strong>. Tunjukkan voucher ke restoran yang sesuai saat mengambil pesanan.
             @else
-                Tunjukkan kode QR di bawah ini ke kasir restoran saat mengambil makanan Anda.
+                Tunjukkan QR/voucher di bawah saat mengambil makanan. Untuk Cash, lakukan pembayaran sebelum pesanan diserahkan.
             @endif
         </p>
     </div>
@@ -26,15 +26,25 @@
                 <div>
                     <div class="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
                         <span class="text-xs font-black bg-brandPrimary text-white px-3 py-1 rounded-full">
-                            QR #{{ $idx + 1 }} dari {{ $orders->count() }}
+                            Pesanan #{{ $order->id }}
                         </span>
                         <span class="text-[11px] font-bold px-2.5 py-1 rounded-full {{ ($order->payment?->status === 'paid') ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300' }}">
-                            {{ $order->payment_method }} &bull; {{ ($order->payment?->status === 'paid') ? 'Lunas' : 'Bayar di Tempat' }}
+                            {{ $order->payment_method }} &bull; {{ $order->payment_label }}
                         </span>
                     </div>
 
                     <h2 class="text-xl font-black text-brandDark dark:text-white font-heading mb-0.5">{{ $order->restaurant->nama }}</h2>
                     <p class="text-xs text-slate-400 mb-4"><i class="fa-solid fa-location-dot text-brandPrimary mr-1"></i>{{ $order->restaurant->lokasi }}</p>
+
+                    @if($order->payment?->status !== 'paid')
+                        <p class="text-xs text-amber-700 dark:text-amber-300 mb-4 leading-relaxed">
+                            @if($order->payment_method === 'Cash')
+                                Pesanan sudah tercatat. Simpan QR/voucher ini dan tunjukkan saat pengambilan. Bayar Cash terlebih dahulu; restoran akan mengonfirmasi uang diterima sebelum menyelesaikan pesanan.
+                            @else
+                                Simulasi QRIS: voucher langsung tersedia tanpa transaksi uang melalui sistem. Pembayaran menjadi lunas dan pesanan selesai setelah diverifikasi restoran. QR ini adalah voucher pengambilan, bukan kode QR pembayaran.
+                            @endif
+                        </p>
+                    @endif
 
                     <div class="bg-brandCream dark:bg-slate-800/70 rounded-2xl p-5 border border-orange-100 dark:border-slate-700 mb-4">
                         <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400 block mb-1">Kode Voucher Khusus Resto Ini</span>

@@ -6,6 +6,7 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\Restaurant;
 use App\Services\CartService;
 use App\Services\QrCodeService;
 use Illuminate\Http\RedirectResponse;
@@ -53,6 +54,7 @@ class CheckoutController extends Controller
                         ->firstOrFail();
 
                     $qty = (int) ($request->input('quantity') ?? 1);
+                    $this->ensureRestaurantIsOpen($menu->restaurant);
                     if ($menu->restaurant->is_blacklisted || $menu->stok < $qty) {
                         throw new \RuntimeException("Stok \"{$menu->nama}\" tidak mencukupi.");
                     }
@@ -92,6 +94,7 @@ class CheckoutController extends Controller
                                 throw new \RuntimeException("Stok \"{$name}\" berubah atau habis. Silakan periksa keranjang.");
                             }
                             $rows[] = ['menu' => $lockedMenu, 'quantity' => $row['quantity']];
+                            $this->ensureRestaurantIsOpen($lockedMenu->restaurant);
                         }
 
                         $method = $paymentMethods[$resto->id] ?? 'QRIS';
@@ -152,14 +155,13 @@ class CheckoutController extends Controller
                         OrderItem::create(['order_id' => $order->id] + $itemData);
                     }
 
-                    $isQris = $group['payment_method'] === 'QRIS';
                     Payment::create([
                         'order_id' => $order->id,
                         'method' => $group['payment_method'],
                         'amount' => $finalTotal,
-                        'status' => $isQris ? 'paid' : 'pending',
+                        'status' => 'pending',
                         'transaction_ref' => 'PAY-' . strtoupper(Str::random(10)),
-                        'paid_at' => $isQris ? now() : null,
+                        'paid_at' => null,
                     ]);
 
                     $orders[] = $order;
@@ -181,7 +183,7 @@ class CheckoutController extends Controller
         $count = count($createdOrders);
         $msg = $count > 1
             ? "Berhasil! Pesanan dari {$count} restoran telah dipisah menjadi {$count} QR Code terpisah."
-            : 'Pembayaran dikonfirmasi! Kode QR voucher Anda siap digunakan.';
+            : 'Pesanan berhasil dibuat. Lihat status pembayaran dan voucher Anda.';
 
         return redirect()->route('orders.success', $checkoutGroupId)->with('success', $msg);
     }
@@ -201,6 +203,13 @@ class CheckoutController extends Controller
         });
 
         return view('orders.success', compact('orders', 'checkoutGroupId'));
+    }
+
+    private function ensureRestaurantIsOpen(Restaurant $restaurant): void
+    {
+        if ($restaurant->is_closed) {
+            throw new \RuntimeException("{$restaurant->nama} sudah tutup. Pemesanan berakhir pukul {$restaurant->jam_tutup} WIB.");
+        }
     }
 
     private function generateUniqueVoucherCode(): string

@@ -19,6 +19,7 @@ class FoodshareTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-09 12:00:00', 'Asia/Jakarta'));
         $this->seed(DatabaseSeeder::class);
     }
 
@@ -75,6 +76,11 @@ class FoodshareTest extends TestCase
         $this->assertCount(2, $createdOrders);
         $this->assertNotEquals($createdOrders[0]->voucher_code, $createdOrders[1]->voucher_code);
         $this->assertNotEquals($createdOrders[0]->restaurant_id, $createdOrders[1]->restaurant_id);
+
+        foreach ($createdOrders as $order) {
+            $this->assertSame('pending', $order->payment->status);
+            $this->assertNull($order->payment->paid_at);
+        }
 
         // Each order displays its own inline SVG QR code on the success page
         $successPage = $this->actingAs($buyer)->get($redirectUrl)->assertOk();
@@ -241,6 +247,113 @@ class FoodshareTest extends TestCase
         $this->actingAs($buyer)->get($res->headers->get('Location'))->assertOk()->assertSee('<svg', false);
     }
 
+    public function test_restaurant_closes_exactly_at_closing_time_in_wib(): void
+    {
+        $restaurant = Restaurant::firstOrFail();
+        $restaurant->update(['jam_tutup' => '21:30']);
+        $this->assertSame('Asia/Jakarta', config('app.timezone'));
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-09 14:29:59', 'UTC'));
+        $this->assertFalse($restaurant->is_closed);
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-09 14:30:00', 'UTC'));
+        $this->assertTrue($restaurant->is_closed);
+        $this->get(route('resto.show', $restaurant->slug))
+            ->assertOk()
+            ->assertSee('Restoran Tutup')
+            ->assertSee('21:30 WIB');
+    }
+
+    public function test_closed_restaurant_rejects_cart_add_and_direct_purchase_without_changing_stock(): void
+    {
+        $buyer = User::where('username', 'niel')->firstOrFail();
+        $menu = MenuItem::firstOrFail();
+        $menu->restaurant->update(['jam_tutup' => '21:30']);
+        $initialStock = $menu->stok;
+        $initialOrderCount = Order::count();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-09 21:30:00', 'Asia/Jakarta'));
+
+        $this->actingAs($buyer)->postJson(route('cart.add'), [
+            'menu_item_id' => $menu->id,
+            'quantity' => 1,
+        ])->assertUnprocessable()->assertJson(['ok' => false, 'cart_count' => 0]);
+
+        foreach (['QRIS', 'Cash'] as $method) {
+            $this->post(route('checkout.store'), [
+                'mode' => 'buy_now',
+                'menu_item_id' => $menu->id,
+                'quantity' => 1,
+                'payment_method' => $method,
+            ])->assertRedirect()->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'sudah tutup'));
+        }
+
+        $this->assertSame($initialStock, $menu->fresh()->stok);
+        $this->assertSame($initialOrderCount, Order::count());
+    }
+
+    public function test_existing_cart_cannot_checkout_after_restaurant_closes(): void
+    {
+        $buyer = User::where('username', 'niel')->firstOrFail();
+        $menus = Restaurant::with('menuItems')->take(2)->get()->map(fn (Restaurant $restaurant) => $restaurant->menuItems->first());
+        $menus[0]->restaurant->update(['jam_tutup' => '22:00']);
+        $menus[1]->restaurant->update(['jam_tutup' => '21:30']);
+        $stockBefore = $menus->mapWithKeys(fn (MenuItem $menu): array => [$menu->id => $menu->stok]);
+        $initialOrderCount = Order::count();
+
+        foreach ($menus as $menu) {
+            $this->actingAs($buyer)->postJson(route('cart.add'), [
+                'menu_item_id' => $menu->id,
+                'quantity' => 1,
+            ])->assertOk();
+        }
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-09 21:30:00', 'Asia/Jakarta'));
+        $this->get(route('cart.index'))->assertOk()->assertSee('Restoran sudah tutup');
+
+        foreach (['cart', 'single_resto'] as $mode) {
+            $this->post(route('checkout.store'), [
+                'mode' => $mode,
+                'restaurant_id' => $menus[1]->restaurant_id,
+            ])->assertRedirect()->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'sudah tutup'));
+        }
+
+        foreach ($menus as $menu) {
+            $this->assertSame($stockBefore[$menu->id], $menu->fresh()->stok);
+        }
+        $this->assertSame($initialOrderCount, Order::count());
+    }
+
+    public function test_local_testing_restaurant_stays_open_across_midnight_until_three_am(): void
+    {
+        $this->seed(\Database\Seeders\LocalTestingRestaurantSeeder::class);
+        $restaurant = Restaurant::where('slug', 'kedai-testing-malam')->firstOrFail();
+
+        foreach (['2026-12-09 23:00:00', '2026-12-10 00:00:00', '2026-12-10 02:59:59'] as $time) {
+            $this->travelTo(\Illuminate\Support\Carbon::parse($time, 'Asia/Jakarta'));
+            $this->assertFalse($restaurant->is_closed);
+        }
+
+        $buyer = User::where('username', 'niel')->firstOrFail();
+        $menu = $restaurant->menuItems()->firstOrFail();
+        $this->actingAs($buyer)->post(route('checkout.store'), [
+            'mode' => 'buy_now',
+            'menu_item_id' => $menu->id,
+            'quantity' => 1,
+            'payment_method' => 'Cash',
+        ])->assertRedirect()->assertSessionHasNoErrors()->assertSessionMissing('error');
+
+        foreach (['2026-12-10 03:00:00', '2026-12-10 11:59:59'] as $time) {
+            $this->travelTo(\Illuminate\Support\Carbon::parse($time, 'Asia/Jakarta'));
+            $this->assertTrue($restaurant->is_closed);
+        }
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-10 12:00:00', 'Asia/Jakarta'));
+        $this->assertFalse($restaurant->is_closed);
+        $this->seed(\Database\Seeders\LocalTestingRestaurantSeeder::class);
+        $this->assertSame(49, $menu->fresh()->stok);
+        $this->assertSame(2, $restaurant->menuItems()->count());
+    }
+
     public function test_mitra_menu_crud_and_registration_flow(): void
     {
         $owner = User::where('username', 'resto1')->firstOrFail();
@@ -285,5 +398,74 @@ class FoodshareTest extends TestCase
             'latitude' => -6.295,
             'longitude' => 106.641,
         ]);
+    }
+
+    public function test_buy_now_supports_both_payment_methods_and_only_marks_paid_after_restaurant_verification(): void
+    {
+        $buyer = User::where('username', 'niel')->firstOrFail();
+        $owner = User::where('username', 'resto1')->firstOrFail();
+        $menu = $owner->restaurant->menuItems()->where('stok', '>=', 2)->firstOrFail();
+        $initialStock = $menu->stok;
+
+        $this->get(route('resto.show', $owner->restaurant->slug))
+            ->assertOk()
+            ->assertSee('name="payment_method"', false)
+            ->assertSee('value="QRIS"', false)
+            ->assertSee('value="Cash"', false);
+
+        foreach (['QRIS', 'Cash'] as $index => $method) {
+            $response = $this->actingAs($buyer)->post(route('checkout.store'), [
+                'mode' => 'buy_now',
+                'menu_item_id' => $menu->id,
+                'quantity' => 2,
+                'payment_method' => $method,
+            ])->assertRedirect()->assertSessionHasNoErrors();
+
+            $order = Order::where('checkout_group_id', basename($response->headers->get('Location')))->firstOrFail();
+            $this->assertSame($method, $order->payment_method);
+            $this->assertSame($initialStock - (($index + 1) * 2), $menu->fresh()->stok);
+            $this->assertSame(($menu->harga_diskon * 2) + Order::calculateBiayaTambahan($menu->harga_diskon * 2), $order->total_amount);
+            $this->assertDatabaseHas('payments', [
+                'order_id' => $order->id,
+                'method' => $method,
+                'status' => 'pending',
+                'paid_at' => null,
+                'amount' => $order->total_amount,
+            ]);
+
+            $page = $this->get($response->headers->get('Location'))->assertOk()->assertDontSee('Lunas');
+            $otherOwner = User::where('username', 'resto2')->firstOrFail();
+
+            if ($method === 'Cash') {
+                $page->assertSee('Menunggu Konfirmasi Cash')->assertSee($order->voucher_code)->assertSee('<svg', false)->assertSee('Bayar Cash terlebih dahulu');
+                $this->get(route('orders.qr', $order))->assertOk();
+                $this->get(route('orders.index'))->assertOk()->assertSee($order->voucher_code)->assertSee('Bayar Cash saat pengambilan');
+
+                $this->actingAs($otherOwner)->post(route('mitra.orders.confirm-cash', $order))->assertForbidden();
+                $this->actingAs($owner)->post(route('mitra.verify'), [
+                    'voucher_code' => $order->voucher_code,
+                ])->assertSessionHas('voucher_error');
+                $this->assertSame('pending', $order->payment->fresh()->status);
+                $this->assertFalse($order->fresh()->isCompleted());
+
+                $this->post(route('mitra.orders.confirm-cash', $order))->assertRedirect()->assertSessionHas('success');
+                $this->assertSame('paid', $order->payment->fresh()->status);
+                $this->assertFalse($order->fresh()->isCompleted());
+                $this->actingAs($buyer)->get($response->headers->get('Location'))->assertOk()->assertSee($order->voucher_code)->assertSee('<svg', false);
+                $this->get(route('orders.qr', $order))->assertOk();
+            } else {
+                $page->assertSee('Menunggu Verifikasi')->assertSee('Simulasi QRIS')->assertSee($order->voucher_code)->assertSee('<svg', false);
+                $this->get(route('orders.qr', $order))->assertOk();
+                $this->actingAs($owner)->post(route('mitra.orders.confirm-cash', $order))->assertUnprocessable();
+            }
+
+            $this->actingAs($owner)->post(route('mitra.verify'), [
+                'voucher_code' => $order->voucher_code,
+            ])->assertSessionHas('voucher_verified_id', $order->id);
+
+            $this->assertSame('paid', $order->payment->fresh()->status);
+            $this->assertNotNull($order->payment->fresh()->paid_at);
+            $this->assertSame('Selesai', $order->fresh()->status);
+        }
     }
 }
