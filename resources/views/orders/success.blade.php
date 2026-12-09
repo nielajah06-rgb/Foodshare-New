@@ -28,8 +28,8 @@
                         <span class="text-xs font-black bg-brandPrimary text-white px-3 py-1 rounded-full">
                             QR #{{ $idx + 1 }} dari {{ $orders->count() }}
                         </span>
-                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
-                            {{ $order->payment_method }}
+                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full {{ ($order->payment?->status === 'paid') ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300' }}">
+                            {{ $order->payment_method }} &bull; {{ ($order->payment?->status === 'paid') ? 'Lunas' : 'Bayar di Tempat' }}
                         </span>
                     </div>
 
@@ -59,8 +59,16 @@
                                 <span class="font-bold tabular-nums">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</span>
                             </div>
                         @endforeach
+                        <div class="flex justify-between pt-2 border-t border-slate-200/70 dark:border-slate-700/70 text-slate-500 dark:text-slate-400">
+                            <span>Subtotal</span>
+                            <span class="font-semibold tabular-nums">Rp {{ number_format($order->subtotal_amount, 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between text-slate-500 dark:text-slate-400">
+                            <span>Biaya Tambahan</span>
+                            <span class="font-semibold text-brandAccent tabular-nums">Rp {{ number_format($order->biaya_tambahan ?? 0, 0, ',', '.') }}</span>
+                        </div>
                         <div class="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 font-black text-sm text-brandDark dark:text-white">
-                            <span>Total</span>
+                            <span>Total Pembayaran</span>
                             <span class="text-brandPrimary tabular-nums">Rp {{ number_format($order->total_amount, 0, ',', '.') }}</span>
                         </div>
                     </div>

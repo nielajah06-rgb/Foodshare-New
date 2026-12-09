@@ -120,9 +120,11 @@
                         </div>
 
                         <div class="flex items-center justify-between md:justify-end gap-4">
-                            <div class="text-right">
-                                <span class="text-[11px] text-slate-400 block">Subtotal {{ $resto->nama }}</span>
-                                <span class="text-lg font-black text-brandPrimary font-heading tabular-nums">Rp {{ number_format($group['subtotal'], 0, ',', '.') }}</span>
+                            <div class="text-right space-y-0.5">
+                                <span class="text-[11px] text-slate-400 block">Subtotal: <strong class="text-slate-600 dark:text-slate-300 tabular-nums">Rp {{ number_format($group['subtotal'], 0, ',', '.') }}</strong></span>
+                                <span class="text-[11px] text-slate-400 block">Biaya Tambahan (10%): <strong class="text-brandAccent tabular-nums">Rp {{ number_format($group['biaya_tambahan'], 0, ',', '.') }}</strong></span>
+                                <span class="text-[11px] text-slate-500 font-bold block pt-0.5">Total {{ $resto->nama }}</span>
+                                <span class="text-lg font-black text-brandPrimary font-heading tabular-nums">Rp {{ number_format($group['total_with_fee'], 0, ',', '.') }}</span>
                             </div>
                             @if($groups->count() > 1)
                                 <button type="button" onclick="checkoutSingleResto({{ $resto->id }})" class="px-4 py-2.5 rounded-full bg-slate-900 dark:bg-slate-700 hover:bg-brandPrimary text-white text-xs font-bold transition shrink-0">
@@ -135,11 +137,15 @@
             @endforeach
 
             <!-- Grand Total & Main Checkout Button -->
-            <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-lg border border-orange-100 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-4">
-                <div>
-                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Total {{ $groups->count() }} Restoran</span>
-                    <div class="text-3xl font-black text-brandPrimary font-heading tabular-nums">Rp {{ number_format($grandTotal, 0, ',', '.') }}</div>
-                    <p class="text-[11px] text-slate-400">Menghasilkan {{ $groups->count() }} QR Code &amp; kode voucher terpisah.</p>
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-lg border border-orange-100 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div class="space-y-1 w-full sm:w-auto">
+                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block">Ringkasan Pembayaran ({{ $groups->count() }} Restoran)</span>
+                    <div class="flex items-center justify-between sm:justify-start gap-6 text-xs text-slate-500 dark:text-slate-400">
+                        <span>Subtotal Pesanan: <strong class="text-brandDark dark:text-slate-200 tabular-nums">Rp {{ number_format($grandSubtotal, 0, ',', '.') }}</strong></span>
+                        <span>Biaya Tambahan (10%): <strong class="text-brandAccent tabular-nums">Rp {{ number_format($grandBiayaTambahan, 0, ',', '.') }}</strong></span>
+                    </div>
+                    <div class="text-3xl font-black text-brandPrimary font-heading tabular-nums pt-0.5">Rp {{ number_format($grandTotal, 0, ',', '.') }}</div>
+                    <p class="text-[11px] text-slate-400">Total Pembayaran sudah termasuk Biaya Tambahan layanan platform &amp; menghasilkan {{ $groups->count() }} QR Code terpisah.</p>
                 </div>
 
                 @auth

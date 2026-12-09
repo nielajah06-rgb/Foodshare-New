@@ -271,6 +271,7 @@
                     <div class="text-white font-bold mb-4 font-heading text-lg">Navigasi Cepat</div>
                     <ul class="space-y-2.5 text-sm text-slate-400">
                         <li><a href="{{ route('home') }}" class="hover:text-brandAccent transition flex items-center gap-2"><i class="fa-solid fa-chevron-right text-[10px] text-brandPrimary"></i> Katalog Menu & Peta</a></li>
+                        <li><button type="button" onclick="openModal('modalInfoAudit')" class="hover:text-brandAccent transition flex items-center gap-2"><i class="fa-solid fa-chevron-right text-[10px] text-brandPrimary"></i> Alur Audit &amp; FAQ Mitra</button></li>
                         <li><button type="button" onclick="openModal('modalCS')" class="hover:text-brandAccent transition flex items-center gap-2"><i class="fa-solid fa-chevron-right text-[10px] text-brandPrimary"></i> Hubungi CS</button></li>
                         <li><a href="{{ route('admin.login') }}" class="hover:text-brandAccent transition flex items-center gap-2"><i class="fa-solid fa-chevron-right text-[10px] text-brandPrimary"></i> Portal Admin</a></li>
                     </ul>
@@ -407,6 +408,13 @@
                         <input type="file" name="resto_foto" accept="image/*" class="fctrl text-xs" onchange="previewUploadImage(this, 'previewRegFoto')">
                         <img id="previewRegFoto" src="" alt="Preview" class="hidden w-full h-36 object-cover rounded-xl mt-2">
                     </div>
+
+                    <div class="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-3.5 flex items-start gap-2.5 text-[11px] text-slate-600 dark:text-slate-300">
+                        <i class="fa-solid fa-clipboard-check text-brandAccent text-sm mt-0.5 shrink-0"></i>
+                        <p class="leading-relaxed">
+                            <strong class="text-brandDark dark:text-white">Catatan Audit:</strong> Apabila restoran menerima banyak laporan dari pembeli/CS, <strong>tim operasional dari pihak developer (pengelola platform FoodShare)</strong> akan melakukan audit langsung ke lapangan.
+                        </p>
+                    </div>
                 </div>
 
                 <button type="submit" class="btn-sarab w-full py-3.5 text-sm">Daftar & Mulai</button>
@@ -428,10 +436,39 @@
         </div>
     </div>
 
-    <!-- Background Music -->
-    <audio id="bgMusic" src="{{ asset('source/bg-music.mp3') }}" loop preload="metadata"></audio>
-    <button id="btnMusic" type="button" onclick="toggleMusik()" aria-label="Putar/Jeda musik"
-        class="fixed bottom-5 left-5 z-[999] w-11 h-11 rounded-full bg-white dark:bg-slate-800 text-brandPrimary border border-slate-200 dark:border-slate-700 shadow-lg flex items-center justify-center hover:scale-110 transition">
+    <!-- MODAL INFO AUDIT & FAQ MITRA -->
+    <div id="modalInfoAudit" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-[9999] p-4 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-7 sm:p-8 relative shadow-2xl my-8 border border-slate-100 dark:border-slate-800">
+            <button type="button" onclick="closeModal('modalInfoAudit')" class="absolute top-5 right-5 text-slate-400 hover:text-brandPrimary bg-slate-100 dark:bg-slate-800 w-9 h-9 rounded-full flex items-center justify-center transition"><i class="fa-solid fa-xmark"></i></button>
+            <span class="font-script text-2xl text-brandPrimary block">Transparansi Platform</span>
+            <h3 class="text-2xl font-black text-brandDark dark:text-white font-heading mb-4">Alur Kerja &amp; Audit Mitra</h3>
+
+            <div class="space-y-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                <div class="bg-brandCream dark:bg-slate-800/70 border border-orange-100 dark:border-slate-700 rounded-2xl p-4">
+                    <h4 class="font-bold text-brandDark dark:text-white mb-1 flex items-center gap-2">
+                        <i class="fa-solid fa-user-shield text-brandPrimary"></i> Siapa yang Melakukan Audit Lapangan?
+                    </h4>
+                    <p>
+                        Apabila suatu restoran menerima banyak laporan keluhan dari pembeli/CS, <strong>tim/pihak operasional dari pihak developer (pengelola platform FoodShare)</strong> akan turun langsung ke lapangan untuk melakukan audit kelayakan dan keamanan pangan.
+                    </p>
+                </div>
+
+                <div class="bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-1.5">
+                    <h4 class="font-bold text-brandDark dark:text-white flex items-center gap-2">
+                        <i class="fa-solid fa-receipt text-brandAccent"></i> Tentang Biaya Tambahan (10%)
+                    </h4>
+                    <p>
+                        Setiap transaksi dikenakan <strong>Biaya Tambahan sebesar 10%</strong> dari subtotal pesanan sebagai biaya layanan operasional platform dan pemeliharaan sistem FoodShare. Mitra tetap menerima 100% pendapatan bersih dari harga jual menu.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Background Music (Manual Toggle) -->
+    <audio id="bgMusic" src="{{ asset('source/bg-music.mp3') }}" loop preload="none"></audio>
+    <button id="btnMusic" type="button" onclick="toggleMusik()" aria-label="Putar/Jeda musik" aria-pressed="false" title="Putar musik latar"
+        class="fixed bottom-5 left-5 z-[999] w-11 h-11 rounded-full bg-white dark:bg-slate-800 text-brandPrimary border border-slate-200 dark:border-slate-700 shadow-lg flex items-center justify-center hover:scale-110 transition cursor-pointer">
         <i class="fa-solid fa-volume-xmark" id="iconMusic"></i>
     </button>
 
@@ -576,41 +613,22 @@
 
         function toggleMusik() {
             const m = document.getElementById('bgMusic');
+            const btn = document.getElementById('btnMusic');
             const icon = document.getElementById('iconMusic');
-            if (!m || !icon) return;
+            if (!m || !icon || !btn) return;
             if (m.paused) {
-                m.play().then(() => { icon.className = 'fa-solid fa-volume-high'; }).catch(() => {});
+                m.play().then(() => {
+                    icon.className = 'fa-solid fa-volume-high';
+                    btn.setAttribute('aria-pressed', 'true');
+                    btn.title = 'Matikan musik latar';
+                }).catch(() => {});
             } else {
                 m.pause();
                 icon.className = 'fa-solid fa-volume-xmark';
+                btn.setAttribute('aria-pressed', 'false');
+                btn.title = 'Putar musik latar';
             }
         }
-
-        (function initAutoPlayMusik() {
-            let sudahInteraksi = false;
-            function cobaPutarSaatKlik(e) {
-                if (sudahInteraksi) return;
-                if (e.target && e.target.closest && e.target.closest('#btnMusic')) {
-                    sudahInteraksi = true;
-                    document.removeEventListener('click', cobaPutarSaatKlik);
-                    return;
-                }
-                const m = document.getElementById('bgMusic');
-                const icon = document.getElementById('iconMusic');
-                if (!m || !icon) return;
-                if (m.paused) {
-                    m.play().then(() => {
-                        sudahInteraksi = true;
-                        icon.className = 'fa-solid fa-volume-high';
-                        document.removeEventListener('click', cobaPutarSaatKlik);
-                    }).catch(() => {});
-                } else {
-                    sudahInteraksi = true;
-                    document.removeEventListener('click', cobaPutarSaatKlik);
-                }
-            }
-            document.addEventListener('click', cobaPutarSaatKlik);
-        })();
 
         (function initAjaxLogin() {
             const form = document.getElementById('formLogin');

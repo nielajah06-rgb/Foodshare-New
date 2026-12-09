@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Restaurant;
@@ -29,13 +30,14 @@ class MitraController extends Controller
             'reviews' => fn ($q) => $q->latest(),
         ]);
 
-        $orders = Order::with(['user', 'items'])
+        $orders = Order::with(['user', 'items', 'payment'])
             ->where('restaurant_id', $restaurant->id)
             ->latest()
             ->get();
 
         $totalOrders = $orders->count();
-        $totalRevenue = $orders->sum('total_amount');
+        $totalRevenue = $orders->sum(fn (Order $o) => $o->subtotal_amount);
+        $totalBiayaTambahan = $orders->sum('biaya_tambahan');
         $activeOrdersCount = $orders->where('status', 'Aktif (Siap Diambil)')->count();
 
         return view('mitra.dashboard', compact(
@@ -43,6 +45,7 @@ class MitraController extends Controller
             'orders',
             'totalOrders',
             'totalRevenue',
+            'totalBiayaTambahan',
             'activeOrdersCount'
         ));
     }
@@ -76,6 +79,13 @@ class MitraController extends Controller
             'status' => 'Selesai',
             'verified_at' => now(),
         ]);
+
+        if ($order->payment && $order->payment->status !== 'paid') {
+            $order->payment->update([
+                'status' => 'paid',
+                'paid_at' => now(),
+            ]);
+        }
 
         return back()
             ->with('voucher_verified_id', $order->id)
@@ -203,7 +213,13 @@ class MitraController extends Controller
             $imagePath = 'uploads/resto/' . $filename;
         }
 
+        $category = Category::firstOrCreate(
+            ['nama' => $validated['kategori']],
+            ['slug' => Str::slug($validated['kategori'])]
+        );
+
         $restaurant->update([
+            'category_id' => $category->id,
             'nama' => trim($validated['nama']),
             'lokasi' => trim($validated['lokasi']),
             'kategori' => $validated['kategori'],

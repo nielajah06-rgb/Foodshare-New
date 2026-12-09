@@ -10,15 +10,19 @@ class Restaurant extends Model
 {
     protected $fillable = [
         'user_id',
+        'category_id',
         'slug',
         'nama',
         'lokasi',
+        'phone',
         'latitude',
         'longitude',
         'gmaps_url',
         'kategori',
+        'description',
         'jam_tutup',
         'is_blacklisted',
+        'is_verified',
         'gambar',
     ];
 
@@ -28,12 +32,18 @@ class Restaurant extends Model
             'latitude' => 'float',
             'longitude' => 'float',
             'is_blacklisted' => 'boolean',
+            'is_verified' => 'boolean',
         ];
     }
 
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
     }
 
     public function menuItems(): HasMany

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MenuItem;
+use App\Models\Order;
 use App\Services\CartService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -17,10 +18,19 @@ class CartController extends Controller
 
     public function index(): View
     {
-        $groups = $this->cart->groupedByRestaurant();
-        $grandTotal = $groups->sum('subtotal');
+        $groups = $this->cart->groupedByRestaurant()->map(function (array $group): array {
+            $biayaTambahan = Order::calculateBiayaTambahan((int) $group['subtotal']);
+            $group['biaya_tambahan'] = $biayaTambahan;
+            $group['total_with_fee'] = (int) $group['subtotal'] + $biayaTambahan;
 
-        return view('cart.index', compact('groups', 'grandTotal'));
+            return $group;
+        });
+
+        $grandSubtotal = $groups->sum('subtotal');
+        $grandBiayaTambahan = $groups->sum('biaya_tambahan');
+        $grandTotal = $grandSubtotal + $grandBiayaTambahan;
+
+        return view('cart.index', compact('groups', 'grandSubtotal', 'grandBiayaTambahan', 'grandTotal'));
     }
 
     public function add(Request $request): RedirectResponse|JsonResponse

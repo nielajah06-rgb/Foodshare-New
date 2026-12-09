@@ -46,10 +46,14 @@
         <!-- TAB 1: RINGKASAN -->
         @if($tab === 'ringkasan')
             <div class="space-y-8">
-                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
                     <div class="bg-white/5 p-5 rounded-2xl border border-white/10 text-center">
-                        <span class="text-xs text-slate-400 block mb-1">Total Omzet</span>
+                        <span class="text-xs text-slate-400 block mb-1">Total Transaksi</span>
                         <span class="text-lg font-black text-brandPrimary font-heading tabular-nums">Rp {{ number_format($totalOmzet, 0, ',', '.') }}</span>
+                    </div>
+                    <div class="bg-emerald-500/10 p-5 rounded-2xl border border-emerald-500/30 text-center">
+                        <span class="text-xs text-emerald-300 block mb-1">Biaya Tambahan (Dev)</span>
+                        <span class="text-lg font-black text-emerald-400 font-heading tabular-nums">Rp {{ number_format($totalBiayaTambahan, 0, ',', '.') }}</span>
                     </div>
                     <div class="bg-white/5 p-5 rounded-2xl border border-white/10 text-center">
                         <span class="text-xs text-slate-400 block mb-1">Voucher Aktif</span>
@@ -97,7 +101,7 @@
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-xs sm:text-sm text-slate-300">
                             <thead class="border-b border-white/10 text-slate-400 uppercase text-[11px]">
-                                <tr><th class="p-3">Kode Voucher</th><th class="p-3">Pembeli</th><th class="p-3">Restoran</th><th class="p-3">Total</th><th class="p-3">Status</th></tr>
+                                <tr><th class="p-3">Kode Voucher</th><th class="p-3">Pembeli</th><th class="p-3">Restoran</th><th class="p-3">Biaya Tambahan</th><th class="p-3">Total</th><th class="p-3">Status</th></tr>
                             </thead>
                             <tbody class="divide-y divide-white/5">
                                 @forelse($orders->take(5) as $o)
@@ -105,6 +109,7 @@
                                         <td class="p-3 font-mono font-bold text-brandPrimary">{{ $o->voucher_code }}</td>
                                         <td class="p-3 text-white">{{ $o->user->name ?? '-' }}</td>
                                         <td class="p-3">{{ $o->restaurant->nama ?? '-' }}</td>
+                                        <td class="p-3 font-semibold text-emerald-400 tabular-nums">Rp {{ number_format($o->biaya_tambahan ?? 0, 0, ',', '.') }}</td>
                                         <td class="p-3 font-bold text-white tabular-nums">Rp {{ number_format($o->total_amount, 0, ',', '.') }}</td>
                                         <td class="p-3"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold {{ $o->status === 'Selesai' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-300' }}">{{ $o->status }}</span></td>
                                     </tr>
@@ -264,7 +269,7 @@
                 <div class="overflow-x-auto bg-white/5 rounded-3xl border border-white/10">
                     <table class="w-full text-left text-xs sm:text-sm text-slate-300">
                         <thead class="border-b border-white/10 text-slate-400 uppercase text-[11px]">
-                            <tr><th class="p-4">Voucher</th><th class="p-4">Pembeli</th><th class="p-4">Restoran &amp; Item</th><th class="p-4">Total</th><th class="p-4">Status</th></tr>
+                            <tr><th class="p-4">Voucher</th><th class="p-4">Pembeli</th><th class="p-4">Restoran &amp; Item</th><th class="p-4">Biaya Tambahan</th><th class="p-4">Total</th><th class="p-4">Status</th></tr>
                         </thead>
                         <tbody class="divide-y divide-white/5">
                             @forelse($filteredOrders as $o)
@@ -275,11 +280,12 @@
                                         <strong class="text-white">{{ $o->restaurant->nama ?? '-' }}</strong><br>
                                         <span class="text-slate-400">{{ $o->items->map(fn($i) => "{$i->nama_menu} ({$i->jumlah}x)")->implode(', ') }}</span>
                                     </td>
+                                    <td class="p-4 font-semibold text-emerald-400 tabular-nums">Rp {{ number_format($o->biaya_tambahan ?? 0, 0, ',', '.') }}</td>
                                     <td class="p-4 font-bold text-white tabular-nums">Rp {{ number_format($o->total_amount, 0, ',', '.') }}</td>
                                     <td class="p-4"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold {{ $o->status === 'Selesai' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-300' }}">{{ $o->status }}</span></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="p-6 text-center text-slate-500 italic">Tidak ada transaksi.</td></tr>
+                                <tr><td colspan="6" class="p-6 text-center text-slate-500 italic">Tidak ada transaksi.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

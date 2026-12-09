@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\Restaurant;
 use App\Models\User;
 use App\Services\MapsUrlParser;
@@ -137,8 +138,14 @@ class AuthController extends Controller
                     $slug = $baseSlug . '-' . (++$counter);
                 }
 
+                $category = Category::firstOrCreate(
+                    ['nama' => $validated['resto_kategori']],
+                    ['slug' => Str::slug($validated['resto_kategori'])]
+                );
+
                 Restaurant::create([
                     'user_id' => $user->id,
+                    'category_id' => $category->id,
                     'slug' => $slug,
                     'nama' => trim($validated['resto_nama']),
                     'lokasi' => trim($validated['resto_lokasi']),

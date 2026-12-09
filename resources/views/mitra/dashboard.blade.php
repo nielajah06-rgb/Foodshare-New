@@ -40,7 +40,11 @@
                     </span>
                 </div>
                 <h2 class="text-2xl font-black text-brandDark dark:text-white font-heading mb-1">{{ $restaurant->nama }}</h2>
-                <p class="text-xs text-slate-400 mb-5"><i class="fa-solid fa-location-dot text-brandPrimary mr-1"></i>{{ $restaurant->lokasi }} &bull; Tutup {{ $restaurant->jam_tutup }}</p>
+                <p class="text-xs text-slate-400 mb-3"><i class="fa-solid fa-location-dot text-brandPrimary mr-1"></i>{{ $restaurant->lokasi }} &bull; Tutup {{ $restaurant->jam_tutup }}</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/80 rounded-xl px-3 py-2 mb-4 leading-relaxed">
+                    <i class="fa-solid fa-clipboard-check text-brandAccent mr-1"></i>
+                    <strong>Catatan:</strong> Tim operasional developer (FoodShare) akan melakukan audit lapangan jika restoran menerima banyak laporan.
+                </p>
 
                 <div class="grid grid-cols-3 gap-3">
                     <div class="bg-slate-50 dark:bg-slate-800 p-4 rounded-2xl text-center">
@@ -52,7 +56,7 @@
                         <span class="text-2xl font-black text-brandAccent font-heading tabular-nums">{{ $activeOrdersCount }}</span>
                     </div>
                     <div class="bg-red-50 dark:bg-red-950/40 p-4 rounded-2xl text-center">
-                        <span class="text-[11px] text-brandPrimary block">Omzet</span>
+                        <span class="text-[11px] text-brandPrimary block">Omzet Bersih</span>
                         <span class="text-sm font-black text-brandPrimary font-heading tabular-nums mt-1 block">Rp {{ number_format($totalRevenue, 0, ',', '.') }}</span>
                     </div>
                 </div>
@@ -97,7 +101,7 @@
                         @if($vOrder)
                             <div class="bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 p-4 rounded-2xl space-y-1">
                                 <div class="font-bold text-sm"><i class="fa-solid fa-check text-emerald-400 mr-1"></i> Terverifikasi: {{ $vOrder->voucher_code }}</div>
-                                <div>Pembeli: <strong>{{ $vOrder->user->name }}</strong> &bull; Total: <strong>Rp {{ number_format($vOrder->total_amount, 0, ',', '.') }}</strong></div>
+                                <div>Pembeli: <strong>{{ $vOrder->user->name }}</strong> &bull; Pendapatan Bersih: <strong>Rp {{ number_format($vOrder->subtotal_amount, 0, ',', '.') }}</strong> <span class="text-emerald-200/80">(Biaya Tambahan: Rp {{ number_format($vOrder->biaya_tambahan ?? 0, 0, ',', '.') }})</span></div>
                                 @foreach($vOrder->items as $it)
                                     <div class="text-slate-300">- {{ $it->nama_menu }} ({{ $it->jumlah }}x)</div>
                                 @endforeach
@@ -175,11 +179,21 @@
                         <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700 flex justify-between items-center gap-3 text-xs">
                             <div>
                                 <div class="font-mono font-black text-brandPrimary">{{ $o->voucher_code }}</div>
-                                <div class="font-bold text-slate-700 dark:text-slate-200">{{ $o->user->name }} &bull; {{ $o->payment_method }}</div>
+                                <div class="font-bold text-slate-700 dark:text-slate-200">
+                                    {{ $o->user->name }} &bull; {{ $o->payment_method }}
+                                    @if($o->payment)
+                                        <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] {{ $o->payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' }}">
+                                            {{ $o->payment->status === 'paid' ? 'Lunas' : 'Belum Lunas' }}
+                                        </span>
+                                    @endif
+                                </div>
                                 <div class="text-slate-400">{{ $o->items->map(fn($i) => "{$i->nama_menu} ({$i->jumlah}x)")->implode(', ') }}</div>
                             </div>
                             <div class="text-right shrink-0">
-                                <div class="font-black text-brandDark dark:text-white tabular-nums">Rp {{ number_format($o->total_amount, 0, ',', '.') }}</div>
+                                <div class="font-black text-brandDark dark:text-white tabular-nums">Rp {{ number_format($o->subtotal_amount, 0, ',', '.') }}</div>
+                                @if(($o->biaya_tambahan ?? 0) > 0)
+                                    <div class="text-[10px] text-slate-400 tabular-nums">Biaya Tambahan: Rp {{ number_format($o->biaya_tambahan, 0, ',', '.') }}</div>
+                                @endif
                                 <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold {{ $o->status === 'Selesai' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' }}">
                                     {{ $o->status }}
                                 </span>
@@ -243,7 +257,8 @@
             <div>
                 <label class="block text-xs font-bold mb-1">Foto Makanan (Opsional, maks 2MB)</label>
                 <input type="file" name="gambar" accept="image/*" class="fctrl text-xs" onchange="previewUploadImage(this, 'previewAddMenu')">
-                <img id="previewAddMenu" src="" alt="Preview" class="hidden w-full h-36 object-cover rounded-xl mt-2">
+                <p class="text-[11px] text-slate-400 mt-1">Preview mengikuti rasio kartu menu di Katalog Resto (<code class="font-mono">w-44 h-48 object-cover</code>).</p>
+                <img id="previewAddMenu" src="" alt="Preview" class="hidden w-44 h-48 object-cover rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 mt-2.5 shadow-sm">
             </div>
             <button type="submit" class="btn-sarab w-full py-3.5 text-sm mt-2">Simpan Menu</button>
         </form>
@@ -275,7 +290,8 @@
             <div>
                 <label class="block text-xs font-bold mb-1">Ganti Foto (kosongkan jika tidak diganti)</label>
                 <input type="file" name="gambar" accept="image/*" class="fctrl text-xs" onchange="previewUploadImage(this, 'previewEditMenu')">
-                <img id="previewEditMenu" src="" alt="Preview" class="hidden w-full h-36 object-cover rounded-xl mt-2">
+                <p class="text-[11px] text-slate-400 mt-1">Preview mengikuti rasio kartu menu di Katalog Resto (<code class="font-mono">w-44 h-48 object-cover</code>).</p>
+                <img id="previewEditMenu" src="" alt="Preview" class="hidden w-44 h-48 object-cover rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 mt-2.5 shadow-sm">
             </div>
             <button type="submit" class="btn-sarab w-full py-3.5 text-sm">Perbarui Menu</button>
         </form>

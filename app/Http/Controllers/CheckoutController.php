@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Services\CartService;
 use App\Services\QrCodeService;
 use Illuminate\Http\RedirectResponse;
@@ -132,19 +133,34 @@ class CheckoutController extends Controller
                         ];
                     }
 
+                    $subtotal = $total;
+                    $biayaTambahan = Order::calculateBiayaTambahan($subtotal);
+                    $finalTotal = $subtotal + $biayaTambahan;
+
                     $order = Order::create([
                         'checkout_group_id' => $checkoutGroupId,
                         'user_id' => $user->id,
                         'restaurant_id' => $group['restaurant']->id,
                         'voucher_code' => $this->generateUniqueVoucherCode(),
                         'payment_method' => $group['payment_method'],
-                        'total_amount' => $total,
+                        'total_amount' => $finalTotal,
+                        'biaya_tambahan' => $biayaTambahan,
                         'status' => 'Aktif (Siap Diambil)',
                     ]);
 
                     foreach ($preparedItems as $itemData) {
                         OrderItem::create(['order_id' => $order->id] + $itemData);
                     }
+
+                    $isQris = $group['payment_method'] === 'QRIS';
+                    Payment::create([
+                        'order_id' => $order->id,
+                        'method' => $group['payment_method'],
+                        'amount' => $finalTotal,
+                        'status' => $isQris ? 'paid' : 'pending',
+                        'transaction_ref' => 'PAY-' . strtoupper(Str::random(10)),
+                        'paid_at' => $isQris ? now() : null,
+                    ]);
 
                     $orders[] = $order;
                 }
@@ -172,7 +188,7 @@ class CheckoutController extends Controller
 
     public function success(string $checkoutGroupId, Request $request, QrCodeService $qr): View
     {
-        $orders = Order::with(['restaurant', 'items'])
+        $orders = Order::with(['restaurant', 'items', 'payment'])
             ->where('checkout_group_id', $checkoutGroupId)
             ->where('user_id', $request->user()->id)
             ->orderBy('id')

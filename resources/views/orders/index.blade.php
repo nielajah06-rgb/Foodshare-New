@@ -52,6 +52,11 @@
                                                 <span class="text-xs font-mono font-black bg-brandDark text-white px-2.5 py-0.5 rounded-md">{{ $order->voucher_code }}</span>
                                                 <span class="text-[11px] text-slate-400">{{ $order->created_at->format('d M Y, H:i') }}</span>
                                                 <span class="text-[11px] text-slate-500 font-semibold">&bull; {{ $order->payment_method }}</span>
+                                                @if($order->payment)
+                                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {{ $order->payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' }}">
+                                                        {{ $order->payment->status === 'paid' ? 'Lunas' : 'Menunggu Bayar' }}
+                                                    </span>
+                                                @endif
                                             </div>
                                         </div>
                                         <span class="text-[11px] font-bold px-3 py-1 rounded-full shrink-0 {{ $aktif ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' }}">
@@ -69,9 +74,19 @@
                                         @endforeach
                                     </div>
 
-                                    <div class="flex justify-between items-center pt-3 pb-4 border-t border-slate-100 dark:border-slate-800">
-                                        <span class="text-xs font-bold text-slate-500">Total Terkunci</span>
-                                        <span class="text-xl font-black text-brandPrimary font-heading tabular-nums">Rp {{ number_format($order->total_amount, 0, ',', '.') }}</span>
+                                    <div class="pt-3 pb-4 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                                        <div class="flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
+                                            <span>Subtotal</span>
+                                            <span class="font-semibold tabular-nums">Rp {{ number_format($order->subtotal_amount, 0, ',', '.') }}</span>
+                                        </div>
+                                        <div class="flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
+                                            <span>Biaya Tambahan</span>
+                                            <span class="font-semibold text-brandAccent tabular-nums">Rp {{ number_format($order->biaya_tambahan ?? 0, 0, ',', '.') }}</span>
+                                        </div>
+                                        <div class="flex justify-between items-center pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                                            <span class="text-xs font-bold text-slate-600 dark:text-slate-300">Total Pembayaran</span>
+                                            <span class="text-xl font-black text-brandPrimary font-heading tabular-nums">Rp {{ number_format($order->total_amount, 0, ',', '.') }}</span>
+                                        </div>
                                     </div>
                                 </div>
 

@@ -23,6 +23,8 @@ class AdminController extends Controller
         $csReports = CsReport::latest()->get();
 
         $totalOmzet = $orders->sum('total_amount');
+        $totalBiayaTambahan = $orders->sum('biaya_tambahan');
+        $totalPendapatanMitra = $orders->sum(fn (Order $o) => $o->subtotal_amount);
         $voucherAktif = $orders->where('status', 'Aktif (Siap Diambil)')->count();
         $totalPembeli = $users->where('role', 'Konsumen')->count();
         $restoAktif = $restaurants->where('is_blacklisted', false)->count();
@@ -31,7 +33,7 @@ class AdminController extends Controller
 
         $chartOmzet = $restaurants->map(fn ($r) => [
             'nama' => $r->nama,
-            'omzet' => $r->orders->sum('total_amount'),
+            'omzet' => $r->orders->sum(fn (Order $o) => $o->subtotal_amount),
         ])->sortByDesc('omzet')->values();
         $maxOmzet = max(100000, (int) $chartOmzet->max('omzet'));
 
@@ -71,6 +73,8 @@ class AdminController extends Controller
             'orders',
             'csReports',
             'totalOmzet',
+            'totalBiayaTambahan',
+            'totalPendapatanMitra',
             'voucherAktif',
             'totalPembeli',
             'restoAktif',

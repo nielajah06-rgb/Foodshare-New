@@ -14,7 +14,7 @@ class OrderController extends Controller
 {
     public function index(Request $request, QrCodeService $qr): View
     {
-        $orders = Order::with(['restaurant', 'items', 'review'])
+        $orders = Order::with(['restaurant', 'items', 'review', 'payment'])
             ->where('user_id', $request->user()->id)
             ->latest()
             ->get();
