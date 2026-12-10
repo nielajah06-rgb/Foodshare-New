@@ -166,13 +166,13 @@
                 <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama restoran, lokasi, atau menu..." class="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-slate-800 rounded-2xl text-sm focus:outline-none text-slate-800 dark:text-slate-100">
             </div>
             <div class="flex flex-wrap sm:flex-nowrap w-full md:w-auto gap-2">
-                <select name="kategori" onchange="this.form.submit()" class="w-full sm:w-auto bg-slate-50 dark:bg-slate-800 rounded-2xl px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-200 outline-none cursor-pointer">
+                <select name="kategori" class="w-full sm:w-auto bg-slate-50 dark:bg-slate-800 rounded-2xl px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-200 outline-none cursor-pointer">
                     <option value="Semua" @selected($kategori === 'Semua')>Semua Kategori</option>
                     <option value="Makanan Berat" @selected($kategori === 'Makanan Berat')>Makanan Berat</option>
                     <option value="Roti & Kue" @selected($kategori === 'Roti & Kue')>Roti & Kue</option>
                     <option value="Minuman/Dessert" @selected($kategori === 'Minuman/Dessert')>Minuman & Dessert</option>
                 </select>
-                <select name="urutan" onchange="this.form.submit()" class="w-full sm:w-auto bg-slate-50 dark:bg-slate-800 rounded-2xl px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-200 outline-none cursor-pointer">
+                <select name="urutan" class="w-full sm:w-auto bg-slate-50 dark:bg-slate-800 rounded-2xl px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-200 outline-none cursor-pointer">
                     <option value="rating" @selected($urutan === 'rating')>Rating Tertinggi</option>
                     <option value="tutup" @selected($urutan === 'tutup')>Jam Tutup Terdekat</option>
                     <option value="menu" @selected($urutan === 'menu')>Menu Terbanyak</option>
@@ -181,10 +181,12 @@
                 <button type="submit" class="btn-sarab px-5 py-3 text-sm shrink-0">Cari</button>
             </div>
         </form>
+        <p id="catalogFilterStatus" role="status" aria-live="polite" class="text-xs text-center text-slate-500 dark:text-slate-400 mt-3 min-h-4"></p>
     </section>
 
     <!-- RESTAURANT GRID -->
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="catalogResults" aria-busy="false" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <script type="application/json" id="catalogMapData">@json($mapMarkers)</script>
         <div class="flex justify-between items-center mb-6">
             <p class="text-sm text-slate-500 dark:text-slate-400 font-medium">
                 Menampilkan <span class="font-bold text-brandPrimary">{{ $restaurants->count() }} Resto</span> tersedia
@@ -195,7 +197,7 @@
                 @endif
             </p>
             @if($search || $kategori !== 'Semua')
-                <a href="{{ route('home') }}" class="text-xs font-bold text-brandPrimary hover:underline">Reset Filter</a>
+                <a href="{{ route('home') }}" data-reset-filter class="text-xs font-bold text-brandPrimary hover:underline">Reset Filter</a>
             @endif
         </div>
 
@@ -261,8 +263,9 @@
 
 @push('scripts')
 <script>
-    const mapMarkers = @json($mapMarkers);
+    let mapMarkers = @json($mapMarkers);
     let catalogMapInstance = null;
+    let catalogMarkerLayer = null;
     let mapVisible = true;
 
     function renderCatalogMap() {
@@ -276,38 +279,55 @@
             attribution: '&copy; OpenStreetMap contributors'
         }).addTo(catalogMapInstance);
 
+        catalogMarkerLayer = L.layerGroup().addTo(catalogMapInstance);
+        updateCatalogMarkers();
+    }
+
+    function updateCatalogMarkers() {
+        if (!catalogMapInstance || !catalogMarkerLayer) return;
+        catalogMarkerLayer.clearLayers();
+        const escapeHtml = value => {
+            const element = document.createElement('span');
+            element.textContent = String(value ?? '');
+            return element.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        };
         const bounds = [];
         mapMarkers.forEach(r => {
             const distText = r.distance_km !== null ? `<div style="font-size:11px;color:#059669;font-weight:700;margin-bottom:4px;">📍 ${r.distance_km} km dari Anda</div>` : '';
             const popupHtml = `
                 <div style="min-width:200px;font-family:Poppins,sans-serif;">
-                    <img src="${r.gambar}" style="width:100%;height:90px;object-fit:cover;border-radius:10px;margin-bottom:8px;" />
-                    <div style="font-weight:800;font-size:14px;color:#171717;">${r.nama}</div>
-                    <div style="font-size:11px;color:#64748b;margin:2px 0 6px;">${r.lokasi}</div>
+                    <img src="${escapeHtml(r.gambar)}" style="width:100%;height:90px;object-fit:cover;border-radius:10px;margin-bottom:8px;" />
+                    <div style="font-weight:800;font-size:14px;color:#171717;">${escapeHtml(r.nama)}</div>
+                    <div style="font-size:11px;color:#64748b;margin:2px 0 6px;">${escapeHtml(r.lokasi)}</div>
                     ${distText}
                     <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:8px;">
                         <span style="color:#d97706;">★ ${r.rating > 0 ? r.rating : 'Baru'} (${r.review_count})</span>
-                        <span>${r.menu_count} Menu &bull; Tutup ${r.jam_tutup}</span>
+                        <span>${r.menu_count} Menu &bull; Tutup ${escapeHtml(r.jam_tutup)}</span>
                     </div>
-                    <a href="${r.url}" style="display:block;text-align:center;background:#e8281a;color:#fff;padding:6px 10px;border-radius:999px;font-weight:700;font-size:12px;text-decoration:none;">Lihat Menu →</a>
+                    <a href="${escapeHtml(r.url)}" style="display:block;text-align:center;background:#e8281a;color:#fff;padding:6px 10px;border-radius:999px;font-weight:700;font-size:12px;text-decoration:none;">Lihat Menu →</a>
                 </div>
             `;
-            L.marker([r.lat, r.lng]).addTo(catalogMapInstance).bindPopup(popupHtml);
+            L.marker([r.lat, r.lng]).addTo(catalogMarkerLayer).bindPopup(popupHtml);
             bounds.push([r.lat, r.lng]);
         });
 
-        @if($userLat !== null && $userLng !== null)
+        const form = document.getElementById('filterForm');
+        const latValue = form.elements.namedItem('lat')?.value;
+        const lngValue = form.elements.namedItem('lng')?.value;
+        if (latValue && lngValue && Number.isFinite(Number(latValue)) && Number.isFinite(Number(lngValue))) {
             const userIcon = L.divIcon({
                 className: 'user-pin',
                 html: '<div style="width:16px;height:16px;background:#2563eb;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,0.4);"></div>',
                 iconSize: [16, 16]
             });
-            L.marker([{{ $userLat }}, {{ $userLng }}], { icon: userIcon }).addTo(catalogMapInstance).bindPopup('<strong>Lokasi Anda</strong>');
-            bounds.push([{{ $userLat }}, {{ $userLng }}]);
-        @endif
+            L.marker([Number(latValue), Number(lngValue)], { icon: userIcon }).addTo(catalogMarkerLayer).bindPopup('<strong>Lokasi Anda</strong>');
+            bounds.push([Number(latValue), Number(lngValue)]);
+        }
 
         if (bounds.length > 1) {
             catalogMapInstance.fitBounds(bounds, { padding: [35, 35] });
+        } else if (bounds.length === 1) {
+            catalogMapInstance.setView(bounds[0], 14);
         }
     }
 
@@ -327,13 +347,111 @@
     function deteksiLokasiSaya() {
         if (!navigator.geolocation) return showToast('Browser tidak mendukung geolokasi.', 'error');
         navigator.geolocation.getCurrentPosition((pos) => {
-            const url = new URL(window.location.href);
-            url.searchParams.set('lat', pos.coords.latitude.toFixed(6));
-            url.searchParams.set('lng', pos.coords.longitude.toFixed(6));
-            url.searchParams.set('urutan', 'terdekat');
-            window.location.href = url.toString();
+            setCatalogLocation('lat', pos.coords.latitude.toFixed(6));
+            setCatalogLocation('lng', pos.coords.longitude.toFixed(6));
+            document.getElementById('filterForm').elements.urutan.value = 'terdekat';
+            refreshCatalog();
         }, () => showToast('Izin lokasi ditolak oleh browser.', 'error'));
     }
+
+    const filterForm = document.getElementById('filterForm');
+    const filterStatus = document.getElementById('catalogFilterStatus');
+    let searchTimer = null;
+    let filterRequest = null;
+    let filterVersion = 0;
+
+    function setCatalogLocation(name, value) {
+        let input = filterForm.elements.namedItem(name);
+        if (value === null) {
+            input?.remove();
+            return;
+        }
+        if (!input) {
+            input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            filterForm.appendChild(input);
+        }
+        input.value = value;
+    }
+
+    function syncCatalogForm(url) {
+        filterForm.elements.q.value = url.searchParams.get('q') || '';
+        filterForm.elements.kategori.value = url.searchParams.get('kategori') || 'Semua';
+        filterForm.elements.urutan.value = url.searchParams.get('urutan') || 'rating';
+        setCatalogLocation('lat', url.searchParams.get('lat'));
+        setCatalogLocation('lng', url.searchParams.get('lng'));
+    }
+
+    async function refreshCatalog(url = null, updateHistory = true) {
+        clearTimeout(searchTimer);
+        filterRequest?.abort();
+        filterRequest = new AbortController();
+        const version = ++filterVersion;
+        const target = url || new URL(filterForm.action);
+        if (!url) {
+            target.search = new URLSearchParams(new FormData(filterForm)).toString();
+        }
+        const results = document.getElementById('catalogResults');
+        results.setAttribute('aria-busy', 'true');
+        filterStatus.textContent = 'Mencari restoran...';
+
+        try {
+            const response = await fetch(target, {
+                headers: { 'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+                signal: filterRequest.signal,
+            });
+            if (!response.ok) throw new Error('Gagal memuat katalog.');
+            const html = await response.text();
+            if (version !== filterVersion) return;
+            const documentResult = new DOMParser().parseFromString(html, 'text/html');
+            const nextResults = documentResult.getElementById('catalogResults');
+            const data = documentResult.getElementById('catalogMapData');
+            if (!nextResults || !data) throw new Error('Hasil katalog tidak tersedia.');
+            const markers = JSON.parse(data.textContent);
+            const count = nextResults.querySelectorAll('a.card-hover').length;
+            results.replaceChildren(...nextResults.childNodes);
+            mapMarkers = markers;
+            if (updateHistory && target.href !== window.location.href) {
+                history.pushState(null, '', target);
+            }
+            updateCatalogMarkers();
+            filterStatus.textContent = `${count} restoran ditemukan.`;
+        } catch (error) {
+            if (error.name === 'AbortError' || version !== filterVersion) return;
+            filterStatus.textContent = 'Katalog gagal dimuat. Klik Cari untuk mencoba lagi.';
+            showToast('Gagal memuat hasil pencarian. Silakan coba lagi.', 'error');
+        } finally {
+            if (version === filterVersion) results.setAttribute('aria-busy', 'false');
+        }
+    }
+
+    filterForm.addEventListener('submit', event => {
+        event.preventDefault();
+        refreshCatalog();
+    });
+    filterForm.elements.q.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        filterRequest?.abort();
+        ++filterVersion;
+        document.getElementById('catalogResults').setAttribute('aria-busy', 'false');
+        filterStatus.textContent = '';
+        searchTimer = setTimeout(() => refreshCatalog(), 400);
+    });
+    filterForm.querySelectorAll('select').forEach(select => select.addEventListener('change', () => refreshCatalog()));
+    document.getElementById('catalogResults').addEventListener('click', event => {
+        const reset = event.target.closest('[data-reset-filter]');
+        if (!reset || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        const target = new URL(reset.href);
+        syncCatalogForm(target);
+        refreshCatalog(target);
+    });
+    window.addEventListener('popstate', () => {
+        const target = new URL(window.location.href);
+        syncCatalogForm(target);
+        refreshCatalog(target, false);
+    });
 
     // HERO INTERACTIVE SLIDER
     const heroSlides = [
